@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スライドパズル</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,"Meiryo",sans-serif;background:#f3eee3;color:#292b25;background-image:radial-gradient(ellipse at top left,#e3d1a9,transparent 55%)}main{max-width:570px;margin:auto;padding:28px 16px 44px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.23em;color:#706247}h1{font-size:clamp(34px,8vw,54px);letter-spacing:-.06em;margin:6px 0;line-height:1.2}.sub{color:#645d4d;line-height:1.65;margin:8px 0 20px}.card{background:#fffaf0;border:1px solid #d9cbb0;border-radius:23px;padding:clamp(14px,4vw,25px);box-shadow:0 12px 32px #68513221}.levels,.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;cursor:pointer;border:1px solid #b9aa8e;color:#393328;background:#fffaf0;border-radius:11px;padding:10px 15px;font-weight:700}button:hover{filter:brightness(.96)}button:focus-visible{outline:3px solid #24736c;outline-offset:3px}.levels button{flex:1;padding:9px 5px;font-size:13px}.levels button[aria-pressed=true],.primary{background:#285e55;color:white;border-color:#285e55}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}.stat{background:#eee5d2;border-radius:12px;padding:9px 13px}.stat small{display:block;color:#665b47;font-size:12px}.stat strong{font-size:24px;font-variant-numeric:tabular-nums}.board{display:grid;grid-template-columns:repeat(var(--size),1fr);gap:clamp(5px,1.6vw,10px);padding:clamp(9px,2.4vw,16px);background:#73583a;border:2px solid #62492f;border-radius:17px;box-shadow:inset 0 3px 8px #34230c75;aspect-ratio:1;touch-action:none;user-select:none}.tile{min-width:0;min-height:0;border:1px solid #b68d51;border-bottom:4px solid #a57a40;background:linear-gradient(150deg,#f9e0aa,#e9bf77);border-radius:11px;color:#533b1f;font-size:clamp(20px,7vw,42px);font-weight:800;padding:0;display:grid;place-items:center;box-shadow:0 2px 3px #34230c55;line-height:1}.tile.correct{background:linear-gradient(150deg,#d4e6bd,#a7c58f);border-color:#819b69;color:#29452b}.tile.blank{background:#4c3926;border:1px solid #4c3926;box-shadow:inset 0 2px 6px #20140777;border-radius:10px;cursor:default}.actions{margin-top:16px}.actions button{flex:1}.status{min-height:25px;font-weight:700;color:#285e55;margin:13px 0 0}.help{margin-top:19px;line-height:1.75;color:#5f5748;font-size:14px}.help b{color:#302c23}.foot{text-align:center;color:#796d58;font-size:12px;margin-top:20px}.win{background:#dcebcf;border-radius:10px;padding:9px}.primary{font-weight:800}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">WOODEN PUZZLE / 15</div>
+<h1>スライドパズル</h1>
+<p class="sub">木製の数字パズルをブラウザーで。空きマスを使って数字を順番に並べよう。</p>
+<section class="card">
+<div class="levels" aria-label="盤面サイズ">
+<button data-size="3" aria-pressed="false">3×3 入門</button>
+<button data-size="4" aria-pressed="true">4×4 標準</button>
+<button data-size="5" aria-pressed="false">5×5 難しい</button>
+</div>
+<div class="stats"><div class="stat"><small>移動回数</small><strong id="moves">0</strong></div><div class="stat"><small>経過時間</small><strong id="time">00:00</strong></div></div>
+<div class="board" id="board" aria-label="数字パズルの盤面"></div>
+<div class="status" id="status" aria-live="polite">タイルを押してスタート</div>
+<div class="actions"><button class="primary" id="shuffle">シャッフル</button><button id="undo">1手戻す</button><button id="reset">最初から</button></div>
+</section>
+<div class="help"><b>遊び方</b><br>空きマスに隣接する数字をタップして移動します。左上から右へ 1、2、3… と並べ、右下を空白にすればクリアです。矢印キーでも空きマスを動かせます。盤面のスワイプにも対応しています。</div>
+<div class="foot">すべてのシャッフルは解ける配置です</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let size=4,tiles=[],initial=[],history=[],moves=0,started=0,elapsed=0,won=false,timer=null;
+const solved=()=>Array.from({length:size*size},(_,i)=>(i+1)%(size*size));
+function neighbors(p){let r=Math.floor(p/size),c=p%size;return [r>0?p-size:-1,r<size-1?p+size:-1,c>0?p-1:-1,c<size-1?p+1:-1].filter(i=>i>=0)}
+function swap(a,b){[tiles[a],tiles[b]]=[tiles[b],tiles[a]]}
+function isSolved(){return tiles.every((v,i)=>v===(i+1)%(size*size))}
+function shuffle(){
+tiles=solved();let blank=tiles.length-1,prev=-1;
+for(let k=0;k<size*size*25;k++){let opts=neighbors(blank).filter(i=>i!==prev);let next=opts[Math.floor(Math.random()*opts.length)];swap(blank,next);prev=blank;blank=next}
+if(isSolved()){let n=neighbors(blank)[0];swap(blank,n)}
+initial=[...tiles];reset();
+}
+function reset(){tiles=[...initial];history=[];moves=0;started=0;elapsed=0;won=false;clearInterval(timer);timer=null;render();updateTime();message("タイルを押してスタート")}
+function message(t){$("status").textContent=t;$("status").classList.toggle("win",won)}
+function updateTime(){let sec=Math.floor((elapsed+(started?Date.now()-started:0))/1000);$("time").textContent=String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")}
+function startClock(){if(!started){started=Date.now();timer=setInterval(updateTime,250)}}
+function stopClock(){if(started){elapsed+=Date.now()-started;started=0}clearInterval(timer);timer=null;updateTime()}
+function move(i){if(won)return;let b=tiles.indexOf(0);if(!neighbors(b).includes(i))return;
+startClock();history.push(i);swap(i,b);moves++;won=isSolved();render();
+if(won){stopClock();message("🎉 クリア！ "+moves+"手で完成")}else message("数字を順番に並べよう");
+}
+function render(){
+let board=$("board");board.style.setProperty("--size",size);board.replaceChildren();
+let blank=tiles.indexOf(0);
+tiles.forEach((v,i)=>{let el=document.createElement(v?"button":"div");el.className=v?"tile"+(v===i+1?" correct":""):"tile blank";
+if(v){el.textContent=v;el.setAttribute("aria-label",v+" を移動");el.disabled=won;el.onclick=()=>move(i);el.tabIndex=neighbors(blank).includes(i)?0:-1}else el.setAttribute("aria-label","空きマス");
+board.append(el)});
+$("moves").textContent=moves;$("undo").disabled=!history.length;$("undo").style.opacity=history.length?1:.5;
+document.querySelectorAll("[data-size]").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.size)===size));
+}
+$("undo").onclick=()=>{if(!history.length)return;let i=history.pop(),b=tiles.indexOf(0);swap(i,b);moves--;won=false;render();message("1手戻しました");if(!moves){stopClock();elapsed=0;updateTime()}else if(!started)startClock()};
+$("shuffle").onclick=shuffle;$("reset").onclick=reset;
+document.querySelectorAll("[data-size]").forEach(b=>b.onclick=()=>{size=Number(b.dataset.size);shuffle()});
+document.addEventListener("keydown",e=>{let b=tiles.indexOf(0),r=Math.floor(b/size),c=b%size;let i={ArrowUp:r>0?b-size:-1,ArrowDown:r<size-1?b+size:-1,ArrowLeft:c>0?b-1:-1,ArrowRight:c<size-1?b+1:-1}[e.key];if(i!==undefined){e.preventDefault();move(i)}});
+let touch=null;
+$("board").addEventListener("touchstart",e=>{let t=e.changedTouches[0];touch={x:t.clientX,y:t.clientY,i:[...$("board").children].indexOf(e.target.closest(".tile"))}},{passive:true});
+$("board").addEventListener("touchend",e=>{if(!touch)return;let t=e.changedTouches[0],dx=t.clientX-touch.x,dy=t.clientY-touch.y;if(Math.max(Math.abs(dx),Math.abs(dy))>25){let b=tiles.indexOf(0),i=touch.i;if(i===b){let dr=Math.abs(dx)>Math.abs(dy)?0:Math.sign(dy),dc=Math.abs(dx)>Math.abs(dy)?Math.sign(dx):0;let r=Math.floor(b/size)+dr,c=b%size+dc;if(r>=0&&r<size&&c>=0&&c<size)move(r*size+c)}else if(neighbors(b).includes(i)){let br=Math.floor(b/size),bc=b%size,ir=Math.floor(i/size),ic=i%size;if(dx*(bc-ic)+dy*(br-ir)>0)move(i)} }touch=null},{passive:true});
+shuffle();
+</script>
+</body>
+</html>
